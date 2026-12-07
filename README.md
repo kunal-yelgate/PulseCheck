@@ -1,1193 +1,462 @@
-# PulseCheck AI 🚀
-### Intelligent API Monitoring, Incident Management & Root-Cause Analysis Platform
+# PulseCheck
 
-![Status](https://img.shields.io/badge/Status-In%20Development-orange)
-![Node.js](https://img.shields.io/badge/Node.js-Backend-green)
-![React](https://img.shields.io/badge/React-Frontend-blue)
-![MongoDB](https://img.shields.io/badge/MongoDB-Database-green)
-![AI](https://img.shields.io/badge/AI-Enabled-purple)
+**API Monitoring & Incident Management Platform**
 
-**PulseCheck AI** is a full-stack API monitoring and incident management platform that helps developers and engineering teams monitor API availability, identify performance problems, detect failures, and understand incidents through AI-powered analysis.
+PulseCheck is a full-stack project being built to monitor HTTP APIs, record availability and response-time data, detect incidents, and help developers investigate service failures.
 
-Instead of manually checking endpoints, searching through logs, and investigating failures, developers can use PulseCheck AI to automatically monitor their APIs, receive incident notifications, view performance analytics, and get evidence-based troubleshooting recommendations.
+The long-term goal is to combine reliable scheduled monitoring with incident management, performance analytics, notifications, and evidence-based AI-assisted analysis.
+
+> **Project status:** In active development. The repository currently contains the monorepo foundation, a Next.js web application scaffold, an Express + TypeScript API foundation, environment validation, structured logging, and MongoDB connection management. The monitoring worker, Redis/BullMQ jobs, monitor CRUD, incident lifecycle, analytics, notifications, and AI analysis are planned work—not completed features.
 
 ---
 
-# 1. What Is PulseCheck AI?
+## Contents
 
-PulseCheck AI is an API observability and monitoring platform designed for developers, backend engineers, startups, and engineering teams.
+- [Project goals](#project-goals)
+- [Current implementation status](#current-implementation-status)
+- [Technology stack](#technology-stack)
+- [Architecture](#architecture)
+- [Repository structure](#repository-structure)
+- [Prerequisites](#prerequisites)
+- [Local setup](#local-setup)
+- [Run the frontend](#run-the-frontend)
+- [Run the backend](#run-the-backend)
+- [Environment variables](#environment-variables)
+- [Current API endpoints](#current-api-endpoints)
+- [Planned API areas](#planned-api-areas)
+- [How the monitoring system will work](#how-the-monitoring-system-will-work)
+- [Security and reliability](#security-and-reliability)
+- [Development commands](#development-commands)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
 
-Users can register their API endpoints and configure monitoring intervals. The platform periodically sends HTTP requests to these endpoints and records:
+## Project goals
 
-- HTTP status codes.
-- API response times.
-- Endpoint availability.
-- Request failures and timeouts.
-- Historical health-check records.
+Developers often discover API failures only after a user reports a problem or a manual test fails. PulseCheck aims to provide a central place to:
 
-When an endpoint repeatedly fails or becomes unusually slow, PulseCheck AI automatically creates an incident.
+- Register HTTP/HTTPS endpoints and configure how they should be checked.
+- Run health checks on a schedule and record status codes, latency, timeouts, and errors.
+- Detect repeated failures and create incidents without creating duplicate active incidents.
+- Resolve incidents when configured recovery conditions are met.
+- Review uptime, response-time trends, and failure history.
+- Receive email and real-time incident updates.
+- Get AI-assisted incident summaries and troubleshooting suggestions grounded in monitoring evidence.
 
-Its AI analysis service then examines the available monitoring evidence and generates:
+AI-generated causes will be presented as hypotheses, not confirmed diagnoses. Monitoring and incident handling must continue even if an AI or email provider is unavailable.
 
-- Incident summaries.
-- Possible root-cause hypotheses.
-- Relevant observations from monitoring history.
-- Suggested troubleshooting steps.
+## Current implementation status
 
-The goal is to help developers move from simply knowing that an API is down to understanding what might have happened and what they should investigate next.
+| Area | Status | Notes |
+|---|---|---|
+| npm workspaces monorepo | Implemented | Root workspaces include `apps/*` and `packages/*` |
+| Next.js frontend workspace | Scaffolded | App Router project exists in `apps/web` |
+| Express API workspace | Implemented | TypeScript API entry points and middleware exist |
+| Environment validation | Implemented in API | Zod validates runtime configuration |
+| Structured logging | Implemented in API | Pino and pino-http; pino-pretty for development |
+| MongoDB integration | Code implemented | Mongoose connection lifecycle and readiness check; verify with your own Atlas/local connection |
+| User authentication and workspaces | Planned | Not implemented yet |
+| Monitor CRUD and scheduled checks | Planned | Not implemented yet |
+| Redis and BullMQ worker | Planned | Not implemented yet |
+| Incident lifecycle and analytics | Planned | Not implemented yet |
+| Email, Socket.IO, AI analysis | Planned | Not implemented yet |
+| Automated test suite | Planned | Not implemented yet |
 
-# 2. Real-World Problem Statement
+A feature should be treated as complete only after its implementation and verification are recorded in the project implementation log.
 
-## The problem developers face
+## Technology stack
 
-Modern applications depend on multiple APIs and backend services. If one endpoint becomes unavailable, slow, or starts returning unexpected errors, it can affect the entire application.
+### Currently present in the repository
 
-Developers commonly face the following problems:
+| Layer | Technology / library | Purpose |
+|---|---|---|
+| Web framework | Next.js 16 | Frontend application and App Router |
+| UI library | React 19 | Component-based user interface |
+| Language | TypeScript | Static typing across frontend and backend |
+| Styling | Tailwind CSS 4 | Utility-first styling |
+| Web linting | ESLint | Frontend code linting |
+| Server runtime | Node.js | Backend JavaScript runtime |
+| API framework | Express 5 | HTTP API and middleware |
+| Database | MongoDB | Planned persistent application data; connection code is present |
+| ODM | Mongoose 9 | MongoDB connection and future data models |
+| Configuration | dotenv | Loads environment variables |
+| Validation | Zod 4 | Runtime environment validation; also intended for request validation |
+| HTTP security | Helmet | Adds security-related HTTP headers |
+| CORS | cors | Controls cross-origin browser access |
+| Logging | Pino, pino-http | Structured application and HTTP request logs |
+| Development logging | pino-pretty | Readable local log output |
+| Authentication libraries | jsonwebtoken, bcryptjs | Installed for planned JWT authentication and password hashing |
+| TypeScript execution | tsx | Runs the API TypeScript entry point in development |
+| Package management | npm workspaces | Manages multiple applications in one repository |
 
-### Problem 1: No continuous API monitoring
+### Planned technologies
 
-Developers often test APIs manually using tools such as Postman or browser requests.
+These are architectural choices for upcoming stages. They are not all installed or wired into the current code yet.
 
-This only tells them whether an endpoint works at the moment they test it.
-
-It does not continuously monitor availability or notify them when an endpoint fails later.
-
-### Problem 2: Delayed failure detection
-
-An API can stop working without developers immediately knowing about it.
-
-This can cause:
-- Failed user requests.
-- Broken frontend functionality.
-- Interrupted application workflows.
-- Poor user experience.
-- Loss of customer trust.
-
-### Problem 3: Difficult incident investigation
-
-When an API fails, developers may need to investigate:
-
-- HTTP status codes.
-- Server response times.
-- Error messages.
-- Recent failures.
-- Historical monitoring records.
-
-Manually collecting and comparing this information takes time.
-
-### Problem 4: Lack of historical performance visibility
-
-Without monitoring history, developers may struggle to understand:
-
-- How frequently an endpoint fails.
-- Whether response times are increasing.
-- Which endpoint is least reliable.
-- Whether an incident is recurring.
-
-### Problem 5: No immediate troubleshooting guidance
-
-Traditional monitoring tools can report that an endpoint has failed, but developers still need to investigate the reason.
-
-Understanding the available evidence and deciding what to investigate next can be challenging, especially for small teams.
-
-## Core problem statement
-
-> Developers and engineering teams lack a simple, centralized system that continuously monitors API health, detects incidents, tracks historical performance, and helps them investigate failures quickly.
-
-# 3. How PulseCheck AI Solves These Problems
-
-PulseCheck AI combines automated API monitoring, background job processing, incident management, performance analytics, notifications, and AI-assisted investigation.
-
-| Real-world problem | PulseCheck AI solution |
+| Technology | Intended responsibility |
 |---|---|
-| Manual API testing | Automated scheduled health checks |
-| Delayed failure detection | Automatic failure detection |
-| Difficult incident investigation | Centralized incident history |
-| No performance visibility | Uptime and latency analytics |
-| Manual incident reporting | Automatic incident creation |
-| Difficult troubleshooting | AI-generated incident analysis |
-| Missed failures | Email and real-time notifications |
+| Redis | Queue and job state storage |
+| BullMQ | Scheduled and retryable background jobs |
+| Separate Node.js worker | Executes scheduled endpoint checks |
+| Socket.IO | Real-time monitor and incident updates |
+| Resend or another email provider | Incident and recovery notifications |
+| OpenAI or Gemini API | Evidence-based incident analysis |
+| Vitest + Supertest | Unit and API integration testing |
+| Docker | Reproducible local and deployment environments |
 
-## Main capabilities
+## Architecture
 
-### 1. Automated API Monitoring
+PulseCheck is planned as a **monorepo with a modular-monolith API and a separate background worker**.
 
-Users can register API endpoints and configure:
+A monorepo is a source-code organization strategy: related applications live in one repository and are managed with npm workspaces. It does not mean every application runs as one process. The frontend, API, and worker can be started and deployed independently.
 
-- Endpoint URL.
-- HTTP method.
-- Request headers.
-- Request timeout.
-- Monitoring interval.
-- Expected status codes.
+### Current architecture
 
-The monitoring worker periodically executes health checks and stores their results.
+```mermaid
+flowchart LR
+    Browser[Browser] --> Web[Next.js Web App]
+    Web -->|HTTP requests| API[Express API]
+    API --> Config[Zod Environment Config]
+    API --> Logs[Pino Logging]
+    API --> DB[(MongoDB via Mongoose)]
+```
 
-### 2. Incident Management
-
-When an endpoint repeatedly fails, the system can automatically create an incident.
-
-Each incident contains:
-
-- Affected monitor.
-- Failure reason.
-- First detected time.
-- Last detected time.
-- Incident status.
-- Related health-check records.
-- Resolution time.
-
-The incident is resolved when the endpoint recovers according to the configured recovery rules.
-
-### 3. Performance Analytics
-
-The dashboard provides:
-
-- Overall uptime percentage.
-- Average response time.
-- Failure rate.
-- Total checks.
-- Successful checks.
-- Failed checks.
-- Historical response-time trends.
-
-### 4. AI-Powered Root-Cause Analysis
-
-When an incident occurs, the AI service receives relevant monitoring evidence.
-
-It analyzes:
-
-- Recent HTTP status codes.
-- Error messages.
-- Response-time changes.
-- Timeout information.
-- Previous related incidents.
-- Recent health-check history.
-
-It generates a structured analysis containing:
-
-- Incident summary.
-- Observed evidence.
-- Possible root causes.
-- Suggested investigation steps.
-- Confidence or uncertainty.
-
-**Important:** AI-generated causes are hypotheses, not guaranteed diagnoses. The system must distinguish observed facts from AI-generated suggestions.
-
-### 5. Notifications and Real-Time Updates
-
-Users receive notifications when:
-
-- An API becomes unhealthy.
-- A new incident is created.
-- An incident is resolved.
-- AI analysis becomes available.
-
-Socket.IO delivers live dashboard updates, while email notifications keep users informed when they are away.
-
-# 4. Target Users
-
-PulseCheck AI is designed for:
-
-1. **Individual Developers:** Monitor personal projects and deployed APIs.
-2. **Backend Developers:** Track API availability and performance.
-3. **Startups:** Monitor production endpoints without building their own monitoring infrastructure.
-4. **Development Teams:** Share monitors, incidents, and operational visibility.
-5. **Students:** Learn API monitoring, backend architecture, background processing, and observability.
-
-# 5. Project Features
-
-## Core Features — MVP
-
-- User registration and login.
-- JWT-based authentication.
-- User profile management.
-- Workspace creation.
-- Monitor creation, editing, and deletion.
-- Configurable HTTP health checks.
-- Scheduled monitoring.
-- Response-time tracking.
-- Health-check history.
-- Automatic incident detection.
-- Incident resolution.
-- Dashboard analytics.
-- Email notifications.
-- AI-powered incident summaries and analysis.
-- Secure API endpoint validation.
-
-## Advanced Features — Future Scope
-
-- Team invitations.
-- Role-based access control.
-- Advanced anomaly detection.
-- AI search across historical incidents.
-- Custom alert rules.
-- Public status pages.
-- Webhook notifications.
-- Incident reports and exports.
-- Multiple monitoring regions.
-- Service dependency visualization.
-
-These advanced features should be added only after the core monitoring system works reliably.
-
-# 6. System Architecture
-
-PulseCheck AI follows a modular monolithic backend architecture with a separate background worker process.
-
-This keeps the system understandable and maintainable while separating time-consuming monitoring jobs from normal API requests.
-
-## High-Level Architecture
+### Target architecture
 
 ```mermaid
 flowchart TD
-    U[Developer / User] --> UI[React Dashboard]
-    UI --> API[Express REST API]
-
-    API --> AUTH[Authentication and RBAC]
+    User[User] --> Web[Next.js Dashboard]
+    Web --> API[Express REST API]
+    API --> Auth[Authentication and Authorization]
     API --> DB[(MongoDB)]
-    API --> Q[Redis and BullMQ]
-
-    Q --> W[Monitoring Worker]
-    W --> HTTP[External API Endpoints]
-
-    HTTP --> W
-    W --> DB
-    W --> INC[Incident Detection]
-
-    INC --> AI[AI Analysis Service]
-    AI --> LLM[LLM Provider]
-    AI --> DB
-
-    INC --> NOTIFY[Notification Service]
-    NOTIFY --> EMAIL[Email Provider]
-
-    API --> WS[Socket.IO]
-    INC --> WS
-    AI --> WS
-
-    WS --> UI
+    API --> Queue[Redis and BullMQ]
+    Queue --> Worker[Monitoring Worker]
+    Worker --> Target[Configured External APIs]
+    Worker --> DB
+    Worker --> Incidents[Incident Detection]
+    Incidents --> AIQueue[AI Analysis Job]
+    AIQueue --> AI[AI Provider]
+    Incidents --> Notify[Notification Service]
+    Notify --> Email[Email Provider]
+    API --> Socket[Socket.IO]
+    Incidents --> Socket
+    AI --> Socket
+    Socket --> Web
 ```
 
-## Architecture Components
+### Why this design?
 
-### Frontend — React
+- **Next.js frontend:** provides the web application and interactive dashboard.
+- **Express API:** handles HTTP requests, validation, authentication, authorization, and application business logic.
+- **MongoDB:** stores users, workspaces, monitors, check results, incidents, and analysis records as the product grows.
+- **Separate worker:** prevents recurring checks and slow external requests from occupying normal API request handlers.
+- **Redis + BullMQ:** will coordinate scheduled checks, retries, and background work.
+- **AI as an asynchronous task:** an unavailable LLM must not stop health checks or incident state transitions.
 
-Responsible for:
+The project starts with a modular monolith rather than microservices to avoid unnecessary deployment and distributed-systems complexity.
 
-- User interface.
-- Authentication screens.
-- Dashboard.
-- Monitor management.
-- Incident management.
-- Analytics charts.
-- AI analysis presentation.
-- Real-time updates.
+## Repository structure
 
-### Backend — Node.js and Express
-
-Responsible for:
-
-- REST API endpoints.
-- Authentication and authorization.
-- Input validation.
-- Business logic.
-- Monitor management.
-- Incident management.
-- AI service coordination.
-- Notification coordination.
-
-### Database — MongoDB
-
-Stores:
-
-- Users.
-- Workspaces.
-- Workspace memberships.
-- Monitors.
-- Health-check results.
-- Incidents.
-- Notifications.
-- AI analysis results.
-
-### Redis and BullMQ
-
-Responsible for:
-
-- Background job queues.
-- Scheduled monitoring jobs.
-- Retry handling.
-- Job state management.
-- Separating monitoring work from API requests.
-
-### Monitoring Worker
-
-The worker executes scheduled health checks independently of the Express API server.
-
-Its responsibilities include:
-
-1. Retrieve monitoring jobs.
-2. Execute HTTP requests.
-3. Measure response time.
-4. Capture status codes and errors.
-5. Save monitoring results.
-6. Evaluate incident rules.
-7. Trigger notifications and AI analysis when appropriate.
-
-### AI Analysis Service
-
-Responsible for:
-
-- Collecting relevant incident evidence.
-- Preparing structured prompts.
-- Calling the configured LLM provider.
-- Validating structured AI responses.
-- Saving analysis results.
-- Publishing analysis updates.
-
-AI analysis runs asynchronously and must never block normal monitoring operations.
-
-### Socket.IO
-
-Responsible for real-time updates, including:
-
-- Monitor status changes.
-- Incident creation.
-- Incident resolution.
-- AI analysis completion.
-
-# 7. Complete Project Flow
-
-## Flow 1: User Registration and Login
-
-1. User opens PulseCheck AI.
-2. User registers using name, email, and password.
-3. Backend validates the input.
-4. Password is securely hashed.
-5. User record is stored in MongoDB.
-6. Backend issues authentication tokens.
-7. User accesses the dashboard.
-
-## Flow 2: Create an API Monitor
-
-1. User opens the monitor creation page.
-2. User enters an API URL.
-3. User selects an HTTP method.
-4. User configures the interval and timeout.
-5. Backend validates the configuration.
-6. Backend checks whether the target is permitted.
-7. Monitor configuration is saved in MongoDB.
-8. A monitoring job is scheduled through BullMQ.
-
-## Flow 3: Automated Health Check
-
-1. BullMQ makes a scheduled job available.
-2. Monitoring worker retrieves the job.
-3. Worker executes the configured HTTP request.
-4. Worker measures response time.
-5. Worker records status code and request outcome.
-6. Result is stored in MongoDB.
-7. Monitoring rules evaluate the result.
-8. Dashboard receives an updated monitor status.
-
-## Flow 4: Incident Detection
-
-1. A monitor begins returning failures.
-2. The system evaluates consecutive failure rules.
-3. Once the configured threshold is reached, an incident is created.
-4. The incident is stored in MongoDB.
-5. Notification service sends an alert.
-6. Socket.IO publishes the incident event.
-7. AI analysis is queued.
-
-The system should avoid creating duplicate active incidents for the same monitor.
-
-## Flow 5: AI Root-Cause Analysis
-
-1. An incident is created.
-2. Relevant health-check history is collected.
-3. The AI service prepares a structured evidence package.
-4. The evidence is sent to the configured LLM provider.
-5. The LLM returns structured analysis.
-6. Backend validates the response.
-7. AI analysis is stored in MongoDB.
-8. Dashboard displays the summary, evidence, hypotheses, and recommendations.
-
-If the AI provider fails, the incident remains active and monitoring continues. AI analysis can be retried separately.
-
-## Flow 6: Incident Recovery
-
-1. Monitoring worker detects successful checks.
-2. Recovery rules evaluate consecutive successful results.
-3. Incident is marked resolved.
-4. Resolution time is recorded.
-5. Notification is sent.
-6. Dashboard updates in real time.
-
-# 8. Technology Stack
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| Frontend | React.js | User interface |
-| Language | TypeScript | Type safety |
-| Styling | Tailwind CSS | Responsive UI |
-| Backend | Node.js | Server runtime |
-| API Framework | Express.js | REST API |
-| Database | MongoDB | Persistent data |
-| ODM | Mongoose | Data modeling |
-| Authentication | JWT + bcrypt | Authentication |
-| Queue | BullMQ | Background jobs |
-| Queue Storage | Redis | Job management |
-| Real-time | Socket.IO | Live updates |
-| AI | OpenAI API / Gemini API | Incident analysis |
-| Validation | Zod | Input and output validation |
-| Testing | Vitest or Jest + Supertest | Automated tests |
-| Containerization | Docker | Reproducible environment |
-| Version Control | Git + GitHub | Source management |
-
-## Recommended architecture choice
-
-Start with one Express application and one separate monitoring worker process.
-
-Do not introduce microservices or Kubernetes during the initial implementation. They add operational complexity without being necessary for this project.
-
-# 9. Database Design
-
-The following collections form the initial data model.
-
-## Users
-
-```javascript
-{
-  _id,
-  name,
-  email,
-  passwordHash,
-  createdAt,
-  updatedAt
-}
-```
-
-## Workspaces
-
-```javascript
-{
-  _id,
-  name,
-  ownerId,
-  createdAt,
-  updatedAt
-}
-```
-
-## WorkspaceMembers
-
-```javascript
-{
-  _id,
-  workspaceId,
-  userId,
-  role,
-  joinedAt
-}
-```
-
-## Monitors
-
-```javascript
-{
-  _id,
-  workspaceId,
-  name,
-  url,
-  method,
-  headers,
-  intervalSeconds,
-  timeoutMs,
-  expectedStatusCodes,
-  failureThreshold,
-  recoveryThreshold,
-  status,
-  lastCheckedAt,
-  createdAt,
-  updatedAt
-}
-```
-
-## HealthCheckResults
-
-```javascript
-{
-  _id,
-  monitorId,
-  statusCode,
-  responseTimeMs,
-  success,
-  errorType,
-  errorMessage,
-  checkedAt
-}
-```
-
-## Incidents
-
-```javascript
-{
-  _id,
-  monitorId,
-  workspaceId,
-  title,
-  status,
-  startedAt,
-  lastFailureAt,
-  resolvedAt,
-  failureCount,
-  createdAt
-}
-```
-
-## AIAnalyses
-
-```javascript
-{
-  _id,
-  incidentId,
-  provider,
-  model,
-  summary,
-  observations,
-  possibleCauses,
-  recommendations,
-  confidence,
-  analysisStatus,
-  createdAt
-}
-```
-
-## Notifications
-
-```javascript
-{
-  _id,
-  workspaceId,
-  userId,
-  incidentId,
-  type,
-  channel,
-  status,
-  sentAt,
-  createdAt
-}
-```
-
-**Database design note:** These are initial conceptual schemas. Production implementation should add appropriate indexes, retention policies, validation, and workspace ownership checks. Sensitive request headers and secrets must never be stored or returned carelessly.
-
-# 10. REST API Endpoints
-
-Base URL:
+The tree below reflects the **current tracked repository**, not the future architecture.
 
 ```text
-/api/v1
-```
-
-Authentication should be required for protected endpoints. Every workspace resource must be checked against the authenticated user's membership and permissions.
-
-## A. Authentication
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/auth/register` | Register a user |
-| POST | `/auth/login` | Login |
-| POST | `/auth/refresh` | Refresh access token |
-| POST | `/auth/logout` | Logout / revoke refresh session |
-| GET | `/auth/me` | Get current user |
-
-## B. User Management
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/users/me` | Get profile |
-| PATCH | `/users/me` | Update profile |
-| PATCH | `/users/me/password` | Change password |
-
-## C. Workspace Management
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/workspaces` | Create workspace |
-| GET | `/workspaces` | List user's workspaces |
-| GET | `/workspaces/:workspaceId` | Get workspace |
-| PATCH | `/workspaces/:workspaceId` | Update workspace |
-| DELETE | `/workspaces/:workspaceId` | Delete workspace |
-| GET | `/workspaces/:workspaceId/members` | List members |
-| POST | `/workspaces/:workspaceId/invitations` | Invite member |
-| PATCH | `/workspaces/:workspaceId/members/:userId` | Update member role |
-| DELETE | `/workspaces/:workspaceId/members/:userId` | Remove member |
-
-## D. Monitor Management
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/workspaces/:workspaceId/monitors` | Create monitor |
-| GET | `/workspaces/:workspaceId/monitors` | List monitors |
-| GET | `/monitors/:monitorId` | Get monitor details |
-| PATCH | `/monitors/:monitorId` | Update monitor |
-| DELETE | `/monitors/:monitorId` | Delete monitor |
-| POST | `/monitors/:monitorId/pause` | Pause monitoring |
-| POST | `/monitors/:monitorId/resume` | Resume monitoring |
-| POST | `/monitors/:monitorId/check-now` | Request manual check |
-| GET | `/monitors/:monitorId/checks` | Get check history |
-
-## E. Incident Management
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/workspaces/:workspaceId/incidents` | List incidents |
-| GET | `/incidents/:incidentId` | Get incident details |
-| POST | `/incidents/:incidentId/acknowledge` | Acknowledge incident |
-| POST | `/incidents/:incidentId/resolve` | Manually resolve incident |
-| GET | `/incidents/:incidentId/timeline` | Get incident timeline |
-| GET | `/incidents/:incidentId/analysis` | Get AI analysis |
-
-## F. Analytics
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/workspaces/:workspaceId/analytics/overview` | Dashboard overview |
-| GET | `/monitors/:monitorId/analytics` | Monitor analytics |
-| GET | `/workspaces/:workspaceId/analytics/uptime` | Workspace uptime |
-| GET | `/workspaces/:workspaceId/analytics/response-time` | Response-time trends |
-
-## G. AI Analysis
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/incidents/:incidentId/analyze` | Request AI analysis |
-| GET | `/incidents/:incidentId/analysis` | Retrieve analysis |
-| POST | `/incidents/:incidentId/analysis/regenerate` | Regenerate analysis |
-
-The analysis endpoints should enqueue jobs rather than wait synchronously for the LLM response.
-
-## H. Notifications
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/notifications` | List notifications |
-| PATCH | `/notifications/:notificationId/read` | Mark notification as read |
-| PATCH | `/notifications/read-all` | Mark all as read |
-| GET | `/notification-preferences` | Get preferences |
-| PATCH | `/notification-preferences` | Update preferences |
-
-## API Design Standards
-
-All endpoints should use:
-
-- Consistent JSON response structures.
-- Proper HTTP status codes.
-- Centralized error handling.
-- Request validation.
-- Authentication middleware.
-- Authorization middleware.
-- Pagination and filtering for large lists.
-- Rate limiting for sensitive endpoints.
-- API versioning.
-
-Example response:
-
-```json
-{
-  "success": true,
-  "message": "Monitor created successfully",
-  "data": {
-    "id": "monitor_id",
-    "name": "Production API",
-    "status": "pending"
-  }
-}
-```
-
-# 11. AI Integration Design
-
-The AI layer is one of the important differentiating features of PulseCheck AI.
-
-## What information should AI receive?
-
-The AI service should receive a limited, sanitized evidence package, such as:
-
-```json
-{
-  "incident": {
-    "status": "open",
-    "startedAt": "2026-12-06T10:00:00Z"
-  },
-  "monitor": {
-    "name": "Payment API",
-    "method": "POST"
-  },
-  "observations": {
-    "recentStatusCodes": [200, 200, 500, 500, 500],
-    "averageResponseTimeMs": 1200,
-    "recentResponseTimeMs": 4200,
-    "failureCount": 3
-  },
-  "errorMessages": [
-    "HTTP 500 Internal Server Error"
-  ]
-}
-```
-
-This is illustrative sample data, not an actual incident.
-
-## Expected AI response
-
-```json
-{
-  "summary": "The Payment API is experiencing repeated server errors.",
-  "observations": [
-    "Three consecutive failed checks were recorded.",
-    "Response time increased compared with the earlier baseline."
-  ],
-  "possibleCauses": [
-    {
-      "cause": "Application server issue",
-      "reason": "Repeated HTTP 500 responses",
-      "confidence": "medium"
-    }
-  ],
-  "recommendations": [
-    "Inspect application error logs.",
-    "Check recent deployments.",
-    "Verify database connectivity."
-  ],
-  "limitations": [
-    "The available monitoring evidence cannot establish the exact root cause."
-  ]
-}
-```
-
-## AI implementation requirements
-
-1. Use an LLM API through a backend-only service.
-2. Never expose API keys in the frontend.
-3. Use structured output and validate it with Zod.
-4. Sanitize logs and remove credentials, tokens, and sensitive payloads.
-5. Set timeouts, retries, and token limits.
-6. Store analysis results and model metadata.
-7. Keep monitoring operational when AI fails.
-8. Evaluate analysis quality using known incident scenarios.
-
-## Future AI improvements
-
-- Search historical incidents using embeddings.
-- Retrieve similar past incidents.
-- Compare recurring failure patterns.
-- Generate incident reports.
-- Add natural-language analytics queries.
-
-RAG should be a later feature, not a requirement for the first working version.
-
-# 12. Security Considerations
-
-Security is a core part of this project because users can submit arbitrary URLs for monitoring.
-
-## Server-Side Request Forgery (SSRF)
-
-An attacker could attempt to make the monitoring worker access internal services instead of public APIs.
-
-For example:
-
-- `localhost`
-- Private network IP addresses.
-- Internal company services.
-- Cloud metadata endpoints.
-
-### Mitigation
-
-- Allow only HTTP and HTTPS.
-- Reject localhost and private IP addresses.
-- Resolve DNS and validate every resolved IP address.
-- Revalidate DNS when executing checks.
-- Block unsafe redirects or validate every redirect destination.
-- Enforce outbound network restrictions.
-- Apply strict request timeouts.
-- Prevent access to cloud metadata endpoints.
-- Never forward internal credentials to user-configured endpoints.
-
-URL validation alone is insufficient against DNS rebinding and redirect-based SSRF. Enforce network-level egress restrictions wherever possible.
-
-## Other Security Measures
-
-- Hash passwords using bcrypt or Argon2.
-- Implement short-lived access tokens and secure refresh sessions.
-- Use role-based workspace authorization.
-- Validate and sanitize inputs.
-- Rate-limit login and sensitive endpoints.
-- Secure CORS configuration.
-- Protect secrets using environment variables.
-- Avoid logging authorization headers and sensitive data.
-- Validate AI responses before storing or displaying them.
-- Restrict access to incident records by workspace.
-
-# 13. Suggested Folder Structure
-
-```text
-pulsecheck-ai/
-│
-├── client/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── layouts/
-│   │   ├── hooks/
-│   │   ├── services/
-│   │   ├── context/
-│   │   ├── types/
-│   │   └── utils/
-│   └── package.json
-│
-├── server/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── models/
-│   │   ├── controllers/
-│   │   ├── routes/
-│   │   ├── middleware/
-│   │   ├── services/
-│   │   ├── workers/
-│   │   ├── queues/
-│   │   ├── validators/
-│   │   ├── sockets/
-│   │   ├── utils/
-│   │   └── app.ts
-│   └── package.json
-│
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── security/
+PulseCheck/
+├── apps/
+│   ├── api/
+│   │   ├── src/
+│   │   │   ├── config/
+│   │   │   │   ├── database.ts       # Mongoose connection lifecycle and DB status
+│   │   │   │   └── env.ts            # Loads and validates environment variables
+│   │   │   ├── middleware/
+│   │   │   │   └── http-logger.ts    # HTTP request logging middleware
+│   │   │   ├── utils/
+│   │   │   │   └── logger.ts         # Shared Pino logger configuration
+│   │   │   ├── app.ts                # Express app, middleware, health routes
+│   │   │   └── server.ts             # Database connection, server startup, shutdown
+│   │   ├── package.json              # API dependencies and scripts
+│   │   └── tsconfig.json             # API TypeScript compiler configuration
+│   │
+│   └── web/
+│       ├── app/
+│       │   ├── favicon.ico           # Browser tab icon
+│       │   ├── globals.css           # Global styles
+│       │   ├── layout.tsx            # Root layout for the Next.js app
+│       │   └── page.tsx              # Current home page
+│       ├── public/                   # Static frontend assets
+│       ├── eslint.config.mjs         # Frontend lint configuration
+│       ├── next.config.ts            # Next.js configuration
+│       ├── package.json              # Frontend dependencies and scripts
+│       └── tsconfig.json             # Frontend TypeScript configuration
 │
 ├── docs/
-│   ├── architecture.md
-│   ├── database-schema.md
-│   ├── api-documentation.md
-│   └── security.md
+│   ├── DEVELOPMENT_GUIDE.md          # Architecture and development decisions
+│   ├── IMPLEMENT_LOGS.MD             # Stage-wise implementation record
+│   └── REQUIREMENTS.md               # Requirements document (currently a placeholder)
 │
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
+├── .env.example                      # Example API environment configuration
+├── .gitignore                        # Ignores secrets, dependencies and build output
+├── package.json                      # npm workspace configuration and root scripts
+├── package-lock.json                 # Root dependency lockfile
 └── README.md
 ```
 
-# 14. Implementation Roadmap
-
-The project should be developed incrementally. Every phase should produce a working and testable result.
-
-## Phase 1 — Project Foundation
-
-**Goal:** Establish the application architecture.
-
-Tasks:
-- Initialize Git repository.
-- Set up React + TypeScript frontend.
-- Set up Node.js + Express + TypeScript backend.
-- Configure MongoDB.
-- Create environment configuration.
-- Set up centralized error handling.
-- Establish frontend/backend communication.
-
-Deliverable: Running full-stack application.
-
-## Phase 2 — Authentication and Workspace
-
-**Goal:** Implement secure user access.
-
-Tasks:
-- User registration.
-- User login.
-- Password hashing.
-- Access and refresh token handling.
-- Authentication middleware.
-- Workspace creation.
-- Workspace membership.
-- Role-based access control.
-
-Deliverable: Authenticated users can manage their own workspaces.
-
-## Phase 3 — Monitor Management
-
-**Goal:** Allow users to register APIs.
-
-Tasks:
-- Create monitor model.
-- Implement monitor CRUD endpoints.
-- Add URL and request validation.
-- Implement monitor configuration.
-- Build monitor management UI.
-- Add pause and resume operations.
-
-Deliverable: Users can create and manage API monitors.
-
-## Phase 4 — Background Monitoring Engine
-
-**Goal:** Implement automated health checks.
-
-Tasks:
-- Configure Redis.
-- Set up BullMQ.
-- Create monitoring worker.
-- Implement scheduled jobs.
-- Execute HTTP requests.
-- Measure response times.
-- Store check results.
-- Handle timeouts and retries.
-- Prevent duplicate scheduled checks.
-
-Deliverable: APIs are monitored automatically without blocking the Express server.
-
-## Phase 5 — Incident Management
-
-**Goal:** Automatically detect and track failures.
-
-Tasks:
-- Define failure and recovery thresholds.
-- Implement incident detection.
-- Prevent duplicate active incidents.
-- Store incident timelines.
-- Implement automatic recovery.
-- Add incident APIs and UI.
-
-Deliverable: Failed endpoints automatically generate trackable incidents.
-
-## Phase 6 — Analytics Dashboard
-
-**Goal:** Make monitoring data useful.
-
-Tasks:
-- Calculate uptime percentage.
-- Calculate response-time statistics.
-- Calculate failure rate.
-- Display monitoring history.
-- Build performance charts.
-- Add filtering by monitor and time range.
-
-Deliverable: Users can understand API health through historical data.
-
-## Phase 7 — Notifications and Real-Time Updates
-
-**Goal:** Keep users informed.
-
-Tasks:
-- Configure email provider.
-- Implement notification service.
-- Send incident alerts.
-- Send recovery notifications.
-- Configure Socket.IO.
-- Publish live monitor and incident events.
-
-Deliverable: Users receive timely alerts and live dashboard updates.
-
-## Phase 8 — AI Integration
-
-**Goal:** Add intelligent incident investigation.
-
-Tasks:
-- Configure LLM provider.
-- Create AI analysis service.
-- Prepare incident evidence.
-- Sanitize sensitive information.
-- Design structured prompts.
-- Validate AI responses.
-- Save AI analysis.
-- Display summaries and recommendations.
-- Handle provider failures and retries.
-
-Deliverable: Incidents have evidence-based AI-assisted investigation reports.
-
-## Phase 9 — Testing and Security
-
-**Goal:** Make the platform reliable and safe.
-
-Tasks:
-- Unit tests.
-- API integration tests.
-- Authentication tests.
-- Workspace authorization tests.
-- Worker and retry tests.
-- Incident detection tests.
-- AI response validation tests.
-- SSRF security tests.
-- Rate-limiting tests.
-
-Deliverable: Tested application with documented security protections.
-
-## Phase 10 — Deployment and Documentation
-
-**Goal:** Make the project publicly demonstrable.
-
-Tasks:
-- Docker configuration.
-- Production environment variables.
-- Deploy frontend and backend.
-- Configure production MongoDB and Redis.
-- Configure background worker deployment.
-- Add GitHub Actions CI.
-- Publish API documentation.
-- Record demo video.
-- Complete project documentation.
-
-Deliverable: Deployed application, source code, and documentation.
-
-# 15. Testing Strategy
-
-The following scenarios should be tested before claiming the system is production-ready.
-
-| Test scenario | Expected behavior |
-|---|---|
-| Valid API returns 200 | Successful health check |
-| API returns 500 | Failed health check |
-| API timeout | Timeout recorded |
-| Repeated failures | One active incident created |
-| API recovers | Incident resolved |
-| Worker restarts | Scheduled monitoring resumes |
-| Duplicate jobs | No duplicate incident creation |
-| Unauthorized access | Request rejected |
-| User accesses another workspace | Access denied |
-| URL points to localhost | Request blocked |
-| URL resolves to private IP | Request blocked |
-| AI provider unavailable | Monitoring continues |
-| Invalid AI JSON response | Response rejected |
-| Email provider fails | Notification failure handled and retried |
-
-# 16. How This Project Helps Developers
-
-PulseCheck AI provides more than a dashboard. It demonstrates how real backend systems can be designed to operate independently, handle failures, process background tasks, and communicate with external services.
-
-## Technical skills demonstrated
-
-| Engineering area | Skills demonstrated |
-|---|---|
-| Full-stack development | React, TypeScript, Express |
-| Backend engineering | REST APIs, modular architecture |
-| Database engineering | MongoDB, schema design, indexes |
-| Distributed processing | Redis, BullMQ, background workers |
-| Real-time systems | Socket.IO |
-| AI engineering | LLM integration, structured output |
-| Security engineering | SSRF prevention, authentication, RBAC |
-| Testing | Unit, integration, and security tests |
-| DevOps | Docker, deployment, CI |
-
-## What you can explain in interviews
-
-By completing this project, you should be able to answer questions such as:
-
-1. Why should monitoring run in a background worker instead of an Express route?
-2. How does BullMQ schedule recurring jobs?
-3. How do you prevent duplicate incidents?
-4. What happens when Redis becomes unavailable?
-5. How do you calculate API uptime?
-6. How do you prevent SSRF?
-7. How does your application handle an unavailable LLM provider?
-8. How do you validate structured AI responses?
-9. How do you enforce workspace-level authorization?
-10. How do you test asynchronous background processing?
-
-These questions connect your project to practical backend engineering concepts.
-
-# 17. Expected Project Outcomes
-
-After completing the core implementation, PulseCheck AI should allow a user to:
-
-- Register and log in.
-- Create a workspace.
-- Add API endpoints for monitoring.
-- Configure monitoring intervals.
-- Automatically execute scheduled health checks.
-- Track API availability and response times.
-- View monitoring history.
-- Detect and manage incidents.
-- Receive notifications.
-- View AI-generated incident summaries and troubleshooting suggestions.
-
-The advanced version can introduce historical incident retrieval, anomaly detection, team collaboration, and public status pages.
-
-# 18. Project Scope and Priorities
-
-The project should be delivered in three levels.
-
-| Level | Scope | Priority |
-|---|---|---|
-| MVP | Authentication, monitors, workers, checks, incidents, basic dashboard | Must build |
-| V2 | AI analysis, notifications, real-time updates, security testing | High priority |
-| V3 | RAG, advanced anomaly detection, public status pages, team features | Future scope |
-
-Do not sacrifice the monitoring engine, authorization, and security to add more AI features.
-
-# 19. Future Scope
-
-Possible future improvements include:
-
-- AI-powered historical incident search using RAG.
-- Similar incident recommendations.
-- Statistical and ML-based anomaly detection.
-- Multi-region monitoring.
-- Service dependency graphs.
-- Custom incident escalation policies.
-- Slack and Discord notifications.
-- Public status pages.
-- Team collaboration and audit logs.
-
-# 20. Getting Started
+### Important folders and files
+
+- `apps/web` is the Next.js frontend workspace. Its `app/` directory contains the App Router routes and layouts.
+- `apps/api` is the Express backend workspace. It owns API startup, middleware, environment configuration, logging, and database connectivity.
+- `apps/api/src/app.ts` creates and configures the Express application. It should contain route registration and middleware, not server startup.
+- `apps/api/src/server.ts` connects to MongoDB before listening for HTTP requests and handles graceful shutdown.
+- `apps/api/src/config/env.ts` validates required configuration at startup so invalid configuration fails early.
+- `apps/api/src/config/database.ts` centralizes Mongoose connection and disconnection logic.
+- `apps/api/src/middleware/http-logger.ts` attaches structured HTTP request logging.
+- `apps/api/src/utils/logger.ts` provides the shared application logger.
+- `docs/DEVELOPMENT_GUIDE.md` records key architecture decisions and their reasoning.
+- `docs/IMPLEMENT_LOGS.MD` records implementation progress and verification results.
+
+As new modules are implemented, the structure will grow to include feature-specific routes, controllers, services, models, validators, queues, and worker code. Those directories are intentionally not shown as current files until they exist.
 
 ## Prerequisites
 
-- Node.js
-- npm
-- MongoDB
-- Redis
+Install the following before starting development:
+
+- Node.js (use a current LTS release)
+- npm (included with Node.js)
 - Git
-- An LLM API key for AI functionality
+- MongoDB Atlas account, or a reachable MongoDB instance
 
-## Installation
+Redis is **not required for the current API foundation**. It will be needed when the BullMQ monitoring worker is implemented.
 
-Clone the repository:
+## Local setup
+
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/pulsecheck-ai.git
-
-cd pulsecheck-ai
+git clone https://github.com/kunal-yelgate/PulseCheck.git
+cd PulseCheck
 ```
 
-Install frontend dependencies:
+### 2. Install workspace dependencies
+
+Run this once from the repository root:
 
 ```bash
-cd client
 npm install
 ```
 
-Install backend dependencies:
+npm workspaces install and link the dependencies for the configured workspaces. You do not need to run a separate install inside each app for the normal root-workspace workflow.
 
-```bash
-cd ../server
-npm install
+### 3. Configure MongoDB
+
+Create a MongoDB Atlas cluster, database user, and network access rule. Copy the MongoDB driver connection string and use the database name `pulsecheck`.
+
+Create the API environment file at:
+
+```text
+apps/api/.env
 ```
 
-Configure environment variables using the provided `.env.example` files.
+You can copy the root example first:
 
-Start the development services and run the backend, frontend, and worker using the project scripts.
+**PowerShell**
+```powershell
+Copy-Item .env.example apps/api/.env
+```
 
-Detailed setup instructions will be added as implementation progresses.
+**Bash**
+```bash
+cp .env.example apps/api/.env
+```
 
-# 21. Project Philosophy
+Then replace `MONGODB_URI` in `apps/api/.env` with your own connection string:
 
-PulseCheck AI follows three engineering principles:
+```env
+MONGODB_URI=mongodb+srv://<DB_USERNAME>:<URL_ENCODED_PASSWORD>@<CLUSTER_HOST>/pulsecheck?retryWrites=true&w=majority
+```
 
-1. **Reliability First:** Monitoring must continue even when AI or notification services fail.
-2. **Evidence Before AI:** AI analysis should be based on real monitoring records, not fabricated assumptions.
-3. **Security by Design:** User-configured endpoints, workspace data, and credentials must be protected.
+Replace the placeholders with your Atlas values. URL-encode special characters in the database password. Do not commit `apps/api/.env`, paste credentials into issues, or expose the URI in frontend code. The repository's `.gitignore` excludes `.env` files.
 
----
+The root `.env.example` currently shows a local MongoDB example; for Atlas development, replace that value in your private `apps/api/.env` file as shown above.
 
-## Final Goal
+## Run the frontend
 
-PulseCheck AI aims to make API monitoring and incident investigation easier for developers by combining reliable backend engineering with practical AI capabilities.
+From the repository root:
 
-It is designed as a learning and engineering project demonstrating full-stack development, asynchronous processing, system design, security, observability, and AI integration.
+```bash
+npm run dev:web
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+The frontend workspace is located at `apps/web`. Its own development command is `npm run dev --workspace=@pulsecheck/web`.
+
+## Run the backend
+
+Make sure `apps/api/.env` contains a valid `MONGODB_URI`.
+
+From the repository root:
+
+```bash
+npm run dev --workspace=@pulsecheck/api
+```
+
+The API is configured to listen on port `4000` by default. The server connects to MongoDB before it starts accepting HTTP requests.
+
+For a clean local workflow, run the frontend and backend in separate terminal windows.
+
+## Environment variables
+
+The API currently validates these variables in `apps/api/src/config/env.ts`:
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `NODE_ENV` | No | `development` | Runtime environment |
+| `PORT` | No | `4000` | Express API port |
+| `CLIENT_URL` | No | `http://localhost:3000` | Allowed frontend origin for CORS |
+| `LOG_LEVEL` | No | `info` | Pino logging level |
+| `MONGODB_URI` | Yes | None | MongoDB connection string |
+
+Example non-secret configuration:
+
+```env
+NODE_ENV=development
+PORT=4000
+CLIENT_URL=http://localhost:3000
+LOG_LEVEL=info
+MONGODB_URI=mongodb+srv://<DB_USERNAME>:<URL_ENCODED_PASSWORD>@<CLUSTER_HOST>/pulsecheck?retryWrites=true&w=majority
+```
+
+Keep real values in `apps/api/.env`. Never put database credentials, JWT secrets, or AI provider keys in the README or frontend environment variables.
+
+## Current API endpoints
+
+The current API exposes health-check routes only. Monitor, authentication, workspace, incident, and analytics endpoints have not been implemented yet.
+
+Base URL: `http://localhost:4000`
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/health` | Basic API health response |
+| GET | `/api/v1/health/live` | Liveness check: confirms the API process responds |
+| GET | `/api/v1/health/ready` | Readiness check: reports whether MongoDB is connected |
+
+### Test the endpoints
+
+**PowerShell**
+```powershell
+Invoke-RestMethod http://localhost:4000/api/v1/health
+Invoke-RestMethod http://localhost:4000/api/v1/health/live
+Invoke-RestMethod http://localhost:4000/api/v1/health/ready
+```
+
+**Bash**
+```bash
+curl -i http://localhost:4000/api/v1/health
+curl -i http://localhost:4000/api/v1/health/live
+curl -i http://localhost:4000/api/v1/health/ready
+```
+
+Expected readiness behavior:
+
+- HTTP `200` when MongoDB is connected.
+- HTTP `503` when MongoDB is disconnected.
+
+A successful liveness response does not prove that MongoDB is available; use the readiness endpoint to check that dependency.
+
+## Planned API areas
+
+The following are target API groups, **not currently available routes**. Exact paths and request/response contracts will be documented when implemented.
+
+| API area | Planned responsibility |
+|---|---|
+| Authentication | Registration, login, token/session handling |
+| Users | Profile and account management |
+| Workspaces | Workspace creation and membership |
+| Monitors | Create, read, update, delete, pause, and resume monitors |
+| Health checks | Query check history and status |
+| Incidents | List, inspect, acknowledge, and resolve incidents |
+| Analytics | Uptime, latency, and failure-rate summaries |
+| Notifications | Notification preferences and delivery history |
+| AI analysis | Retrieve incident summaries, evidence, and recommendations |
+
+## How the monitoring system will work
+
+The planned monitoring lifecycle is:
+
+1. A user creates a monitor with a URL, HTTP method, expected status codes, interval, timeout, and optional headers.
+2. The API validates the configuration and verifies that the target is safe to monitor.
+3. The API stores the monitor and schedules recurring work through BullMQ.
+4. A separate worker performs the HTTP request and measures its duration.
+5. The worker records the outcome, including status code, latency, timeout, or error.
+6. Failure and recovery thresholds determine whether an incident should be opened or resolved.
+7. Notification and AI analysis tasks run asynchronously.
+8. The dashboard receives updates and displays monitor health, incident history, and analytics.
+
+The worker must be independent of the API request lifecycle. A slow endpoint, retry, email failure, or AI provider outage must not block normal API requests or stop unrelated monitors.
+
+## Security and reliability
+
+Security requirements for the monitoring engine include:
+
+- Allow only supported HTTP and HTTPS targets.
+- Prevent Server-Side Request Forgery (SSRF): block localhost, private, link-local, and cloud metadata addresses.
+- Resolve and validate DNS results and re-check redirect destinations before following them.
+- Apply strict request timeouts and response-size limits.
+- Do not forward application credentials or internal headers to user-configured endpoints.
+- Enforce workspace-level authorization on every protected resource.
+- Hash passwords and protect authentication secrets.
+- Never expose database or AI credentials to the browser.
+- Redact secrets and sensitive headers from logs and AI evidence.
+- Validate incoming data and structured AI responses.
+
+Reliability requirements include:
+
+- Do not create multiple active incidents for the same monitor.
+- Make job retries and worker restarts safe to handle.
+- Keep monitoring and incident state transitions operational when AI analysis fails.
+- Treat AI output as advisory evidence, not an authoritative root-cause determination.
+
+These are design requirements; they should only be described as implemented after the relevant code and security tests exist.
+
+## Development commands
+
+Run commands from the repository root unless specified otherwise.
+
+| Command | Purpose |
+|---|---|
+| `npm install` | Install workspace dependencies |
+| `npm run dev:web` | Start the Next.js frontend |
+| `npm run dev --workspace=@pulsecheck/api` | Start the Express API in watch mode |
+| `npm run lint:web` | Run frontend ESLint |
+| `npm run build:web` | Build the frontend |
+| `npm run typecheck --workspace=@pulsecheck/api` | Type-check the API |
+| `npm run build --workspace=@pulsecheck/api` | Compile the API TypeScript project |
+
+## Roadmap
+
+Development is incremental. The planned order is:
+
+1. **Foundation:** monorepo, frontend scaffold, Express API, environment validation, logging, and database connection.
+2. **Data and identity:** database models, authentication, and workspace authorization.
+3. **Monitor management:** monitor schema, validation, and CRUD API.
+4. **Monitoring engine:** Redis, BullMQ, worker process, scheduled checks, retries, and check history.
+5. **Incident lifecycle:** failure thresholds, deduplication, recovery rules, and incident history.
+6. **Analytics:** uptime, latency, failure rates, and time-series views.
+7. **Notifications and real-time:** email delivery and Socket.IO events.
+8. **AI-assisted investigation:** evidence collection, structured LLM output, validation, and asynchronous retries.
+9. **Hardening:** unit, integration, and security tests, including SSRF and workspace authorization tests.
+10. **Deployment:** deploy web, API, worker, MongoDB, and Redis with production configuration and monitoring.
+
+The priority is a reliable monitoring and incident lifecycle before adding advanced AI, RAG, multi-region checks, or microservices.
+
+## Documentation
+
+- [Development guide](docs/DEVELOPMENT_GUIDE.md) — architecture choices and engineering rationale.
+- [Implementation log](docs/IMPLEMENT_LOGS.MD) — completed stages and verification notes.
+- [Requirements](docs/REQUIREMENTS.md) — project requirements (being developed).
+
+## Contributing
+
+This project is under active development. For a change, keep the implementation focused, run the relevant type checks/builds, and update the implementation log with what was actually changed and verified.
+
+## License
+
+No license has been added yet. Until a license is added, the repository is not explicitly granted open-source reuse permissions.
