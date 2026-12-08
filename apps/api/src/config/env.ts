@@ -1,6 +1,22 @@
 
-import "dotenv/config";
+import dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dns from "node:dns";
 import { z } from "zod";
+
+
+if (process.env.NODE_ENV !== "production") {
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
+}
+
+// Resolve .env relative to this file, not the terminal's working directory.
+const currentFile = fileURLToPath(import.meta.url);
+const currentDirectory = path.dirname(currentFile);
+
+dotenv.config({
+  path: path.resolve(currentDirectory, "../../.env"),
+});
 
 const envSchema = z.object({
   NODE_ENV: z

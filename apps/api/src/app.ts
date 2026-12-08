@@ -33,8 +33,6 @@ app.get("/api/v1/health", (_req, res) => {
   });
 });
 
-import { isDatabaseConnected } from "./config/database.js";
-
 // Liveness: Is the API process running?
 app.get("/api/v1/health/live", (_req, res) => {
   res.status(200).json({

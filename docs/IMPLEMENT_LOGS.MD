@@ -18,3 +18,35 @@
 - Runtime verification passed; build and typecheck pending.
 
 ### Stage 4: MongoDB Integration
+
+## Phase 2 — Database Modeling
+
+**Status:** In Progress
+
+### Design
+- [ ] Inspect existing API source structure.
+- [ ] Inspect existing Mongoose models.
+- [ ] Define core entities and responsibilities.
+- [ ] Define collection relationships.
+- [ ] Define ownership and workspace isolation.
+- [ ] Define schema validation.
+- [ ] Define indexes and query patterns.
+- [ ] Define monitor-check retention strategy.
+
+### Implementation
+- [ ] Create User model.
+- [ ] Create Workspace model.
+- [ ] Create WorkspaceMembership model.
+- [ ] Create Monitor model.
+- [ ] Create MonitorCheck model.
+- [ ] Create Incident model.
+- [ ] Create Notification model.
+
+### Verification
+- [ ] Validate model relationships.
+- [ ] Test schema validation.
+- [ ] Test indexes and uniqueness constraints.
+- [ ] Verify workspace-level data isolation.
+
+### Next Phase
+Authentication and authorization.
